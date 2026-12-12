@@ -1,35 +1,56 @@
-#! /usr/bin/env python3
-# vim:fenc=utf-8
-#
-# Copyleft © 2026 Anung <anung@trisakti.ac.id>
-# 2026-11-19 13:29
-# Distributed under terms of the MIT license.
-
-"""
-Template source code tugas kelompok ELA6105
-"""
 
 import streamlit as st
+import page1, page2, page3, page4
+from utils import add_theme
 
-st.set_page_config (
-    page_title="Kelompok 007",
-    page_icon="X",
-    layout="wide"
+st.set_page_config(
+    page_title="Kopdes Sentiment Analytics",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-st.title("Proyek Kelompok 007")
-st.caption("Aplikasi streamlit kelompok 007")
+add_theme()
 
-pages = [
-    st.Page("page1.py", title="Home", icon="📋"),
-    st.Page("page2.py", title="Data", icon='🛢️'),
-    st.Page("page3.py", title="Visualisasi", icon='📊'),
-    st.Page("page4.py", title="Profil", icon="👤")
-]
+pages = {
+    "Beranda": [
+        st.Page(
+            page1.render,
+            title="Pendahuluan",
+            icon="🏡",
+            url_path="pendahuluan",
+            default=True
+        ),
+    ],
+    "Eksplorasi Data": [
+        st.Page(
+            page2.render,
+            title="Data",
+            icon="🗂️",
+            url_path="data"
+        ),
+        st.Page(
+            page3.render,
+            title="Visualisasi",
+            icon="📈",
+            url_path="visualisasi"
+        ),
+    ],
+    "Kelompok": [
+        st.Page(
+            page4.render,
+            title="Data Diri Kelompok",
+            icon="👥",
+            url_path="data-diri-kelompok"
+        ),
+    ],
+}
 
-pg = st.navigation (
+navigation = st.navigation(
     pages,
-    position = 'sidebar',
-    expanded = True
+    position="sidebar",
+    expanded=True
 )
+
+navigation.run()
 
