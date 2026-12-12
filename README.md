@@ -7,3 +7,4 @@ Simulasi tugas kelompok
 3. Riyan
 
 ## Link Apk Streamlit
+Aplikasi streamlit kelompok kami bisa di akses [di sini]
