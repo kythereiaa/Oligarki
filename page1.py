@@ -37,6 +37,24 @@ def format_tanggal(t):
     return f"{t.day} {BULAN[t.month - 1]} {t.year}"
 
 
+def baca_tanggal(kolom):
+    """Kolom Date di CSV isinya campuran:
+    - angka seri Excel (mis. 46160 = 18 Mei 2026)
+    - teks tanpa tahun (mis. "19-May")
+    - waktu relatif dari TikTok (mis. "1w ago") -> tidak bisa dijadikan tanggal pasti
+    """
+    teks = kolom.astype(str).str.strip()
+    angka = pd.to_numeric(teks, errors="coerce")
+    tgl = pd.to_datetime(angka, unit="D", origin="1899-12-30", errors="coerce")
+
+    # tahun untuk format "19-May" diambil dari tanggal seri Excel yang ada
+    tahun = tgl.dt.year.mode()
+    th = int(tahun.iloc[0]) if not tahun.empty else pd.Timestamp.today().year
+    tgl_teks = pd.to_datetime(teks + f"-{th}", format="%d-%b-%Y", errors="coerce")
+
+    return tgl.fillna(tgl_teks).dropna()
+
+
 def ringkasan(df):
     hasil = {"total": len(df), "persen": None, "periode": None}
 
@@ -47,14 +65,11 @@ def ringkasan(df):
 
     kol_tgl = cari_kolom(df, KOLOM_TANGGAL)
     if kol_tgl:
-        if pd.api.types.is_numeric_dtype(df[kol_tgl]):
-            # TikTok biasanya menyimpan waktu sebagai detik sejak 1970
-            tgl = pd.to_datetime(df[kol_tgl], unit="s", errors="coerce")
-        else:
-            tgl = pd.to_datetime(df[kol_tgl], errors="coerce")
-        tgl = tgl.dropna()
+        tgl = baca_tanggal(df[kol_tgl])
+        tgl = tgl[tgl.dt.year >= 2015]
         if not tgl.empty:
             hasil["periode"] = f"{format_tanggal(tgl.min())} – {format_tanggal(tgl.max())}"
+            hasil["n_tanggal"] = len(tgl)
 
     return hasil
 
@@ -87,7 +102,11 @@ def render():
                 + ". Tambahkan nama kolomnya ke `KOLOM_SENTIMEN` di page1.py."
             )
         if info["periode"]:
-            st.caption(f"Periode komentar: {info['periode']}")
+            st.caption(
+                f"Periode komentar: {info['periode']} "
+                f"(dari {info['n_tanggal']:,} komentar yang tanggalnya tercatat; ".replace(",", ".")
+                + "sisanya hanya punya keterangan waktu relatif seperti “1w ago”)."
+            )
 
     # ---------- Pendahuluan ----------
     st.markdown("## Pendahuluan")
@@ -120,21 +139,22 @@ def render():
     # ---------- Ruang lingkup ----------
     st.markdown("## Ruang lingkup")
     a, b, c = st.columns(3)
-    a.metric("Sumber data", "TikTok*")
+    a.metric("Sumber data", "TikTok via Kaggle")
     b.metric("Pendekatan", "Analisis sentimen")
     c.metric("Unit analisis", "Komentar")
     st.caption(
-        "*Berdasarkan struktur file yang saat ini diunggah. Pastikan kembali sumber dan periode "
-        "pengumpulan data sesuai metodologi penelitian."
+        "Data sekunder: dataset publik Kaggle “Koperasi Desa Merah Putih Sentiment Labeled” "
+        "oleh alfathmiftahurrizky, berisi komentar dari dua video TikTok (akun @kompascom dan "
+        "@officialinews), diakses 12 Desember 2026. "
+        "Tautan: https://www.kaggle.com/datasets/alfathmiftahurrizky/koperasi-desa-merah-putih-sentiment-labeled"
     )
 
     # ---------- Metode ----------
     st.markdown("## Bagaimana data diolah")
     langkah = [
-        ("1", "Pengumpulan", "Komentar publik dikumpulkan dari unggahan yang membahas Kopdes."),
+        ("1", "Sumber data", "Komentar dari dua video TikTok tentang Kopdes, diperoleh dari dataset publik di Kaggle."),
         ("2", "Pembersihan", "Teks dirapikan: tautan, emoji, simbol, dan duplikat dihapus."),
-        # TODO: sebutkan cara pelabelan yang dipakai kelompok (manual / lexicon / model, mis. IndoBERT)
-        ("3", "Pelabelan", "Setiap komentar diberi label positif, netral, atau negatif."),
+        ("3", "Pelabelan", "Label sentimen diberikan secara manual oleh pembuat dataset."),
         ("4", "Analisis", "Proporsi, kata dominan, dan tren waktu disajikan dalam visualisasi."),
     ]
     kolom_langkah = st.columns(4)
@@ -149,6 +169,7 @@ def render():
         st.markdown(
             "- Komentar media sosial tidak selalu mewakili pendapat seluruh masyarakat.\n"
             "- Sarkasme, singkatan, dan bahasa daerah dapat membuat label sentimen kurang tepat.\n"
+            "- Data dikumpulkan oleh pihak lain, sehingga cara pengambilan, kata kunci, dan periodenya mengikuti pembuat dataset.\n"
             "- Hasil hanya berlaku untuk periode dan unggahan yang datanya dikumpulkan."
         )
 
